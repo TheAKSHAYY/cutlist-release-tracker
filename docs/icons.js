@@ -1,0 +1,45 @@
+/* A shared set of small, single-stroke UI glyphs. */
+const icon = (() => {
+  const paths = {
+    arrow:'<path d="M4 12h16m-7-7 7 7-7 7"/>',
+    outward:'<path d="M5 19 19 5M6 5h13v13"/>',
+    play:'<path d="M8 5v14l11-7Z" stroke="currentColor" fill="currentColor"/>',
+    slideDown:'<path d="M12 3v18m-7-7 7 7 7-7"/>',
+    menu:'<path d="M3 8h18M3 16h18"/>',
+    releases: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M10 10v11"/>',
+    calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h1m4 0h1"/>',
+    chart:'<path d="M4 20V10m8 10V4m8 16v-7" stroke-width="2.8"/>',
+    search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+    moon:'<path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+    add:'<path d="M5 12h14M12 5v14" stroke-width="2.2"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    down:'<path d="m6 9 6 6 6-6"/>',
+    prev:'<path d="m15 6-6 6 6 6"/>',
+    next:'<path d="m9 6 6 6-6 6"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4" stroke-width="2"/>',
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/>',
+    filter:'<path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>',
+    sort:'<path d="M7 4v16m-4-12 4-4 4 4m6 12V4m-4 12 4 4 4-4"/>',
+    music:'<path d="M10 17V6l11-2v11M10 10l11-2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.8"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="2.8"/>',
+    film:'<path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10 2 6l17-4 1 4ZM6 5l3 3m3-4 3 3"/>',
+    dots:'<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19.5" cy="12" r="1.7"/></g>',
+    check:'<path d="m5 12 4.5 4.5L19 7" stroke-width="2.4"/>',
+    edit:'<path d="m3 21 5-1L21 7l-4-4L4 16Zm11-15 4 4"/>',
+    copy:'<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 4V3H5a2 2 0 0 0-2 2v10h1"/>',
+    remove:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
+    download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+    upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>',
+    photo:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-4-10 10"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.3"/>',
+    laptop:'<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M2 20h20"/>',
+    tasks:'<path d="m3 6 2 2 3-4m3 2h10M3 13l2 2 3-4m3 2h10M3 20h18"/>',
+    undo:'<path d="M4 11h10a6 6 0 0 1 0 12M9 5l-5 6 5 6" transform="translate(0 -2)"/>',
+    reset:'<path d="M4 11a8 8 0 1 1 1.5 6 M4 5v6h6"/>',
+    alert:'<path d="m10 4-8 15a1.5 1.5 0 0 0 1.5 2h17a1.5 1.5 0 0 0 1.5-2L14 4a2.3 2.3 0 0 0-4 0Z M12 9v5m0 3v.2"/>',
+    tools:'<path d="M4 5h16M4 12h16M4 19h16"/>'
+  };
+  return (key, size=18) => `<svg aria-hidden="true" class="ico i-${key}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">${paths[key]||''}</svg>`;
+})();
+

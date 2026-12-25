@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100f0e">
+  <title>Cutlist — Film and music release tracker</title>
+  <meta name="description" content="Track film and music releases, check launch tasks, and plan the studio calendar.">
+  <link rel="icon" type="image/svg+xml" href="assets/cutlist.svg">
+  <link rel="preload" href="assets/BebasNeue_400Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/solar-drift.webp" as="image">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="story.css">
+  <script defer src="core.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="views.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="story.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="#home" data-action="home" aria-label="Cutlist home">
+        <img src="assets/cutlist.svg" alt="" width="34" height="34">Cutlist
+      </a>
+      <nav id="pages" aria-label="Workspace"></nav>
+      <div id="utilities"></div>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+    <noscript>Please enable JavaScript to manage your releases.</noscript>
+  </main>
+  <footer class="wrap foot" id="footer"></footer>
+  <div id="pop" popover="manual"></div>
+  <dialog id="panel" aria-labelledby="panel-title"></dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title"></dialog>
+  <div id="notice" popover="manual" role="status" aria-live="polite"></div>
+  <input type="file" id="restore-file" accept=".json,application/json" hidden>
+</body>
+</html>
