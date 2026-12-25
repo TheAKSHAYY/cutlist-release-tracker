@@ -15,8 +15,13 @@ const Cutlist = (() => {
     return iso(d);
   }
   const daysAway = (key, now = today()) => Math.round((localDate(key) - localDate(now)) / 86400000);
-  const pretty = (key, options = {month:'short', day:'numeric', year:'numeric'}) =>
-    localDate(key).toLocaleDateString('en-US', options);
+  // Reuse the same formatter for every day in a calendar or catalog.
+  const formats = new Map();
+  function pretty(key, options = {month:'short', day:'numeric', year:'numeric'}) {
+    const id = JSON.stringify(options);
+    if (!formats.has(id)) formats.set(id, new Intl.DateTimeFormat('en-US', options));
+    return formats.get(id).format(localDate(key));
+  }
 
   function countdown(key) {
     const n = daysAway(key);

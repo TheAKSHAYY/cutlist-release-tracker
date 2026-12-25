@@ -105,12 +105,18 @@ const Story = (() => {
     async function paint() {
       lazyPrint?.disconnect();
       const rows=reel.length?reel:films;
+      // Let scroll and input run between preview renders. Exports stay full size.
+      const scale=Math.min(.45,Math.max(.28,stack.clientWidth/1080));
       for(const tile of stack.querySelectorAll('[data-cover]')) {
+        await new Promise(resolve=>{
+          if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:180});
+          else requestAnimationFrame(resolve);
+        });
         if(!stack.isConnected)return;
         const {title,artist,type,art,date,platforms}=rows[Number(tile.dataset.cover)];
         const canvas=document.createElement('canvas');
         try {
-          await Poster.paint(canvas,{title,artist,type,art,date,platforms},'portrait',.45);
+          await Poster.paint(canvas,{title,artist,type,art,date,platforms},'portrait',scale);
           tile.replaceChildren(canvas);
         } catch { /* Leave the cover visible if rendering is unavailable. */ }
       }

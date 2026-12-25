@@ -51,9 +51,9 @@
   }
 
   function footer() {
-    if(state.page==='home') { $('#footer').innerHTML=Story.foot(); return; }
-    $('#footer').innerHTML=`<span>${icon(temporary?'alert':'laptop',16)}${corrupted?'Could not read this catalog. Restore a backup or reset it from the studio menu.':temporary?'Session only. Download a backup before closing.':'Saved in this browser'}</span>
+    const actions=state.page==='home'?Story.foot():`<span>${icon(temporary?'alert':'laptop',16)}${corrupted?'Could not read this catalog. Restore a backup or reset it from the studio menu.':temporary?'Session only. Download a backup before closing.':'Saved in this browser'}</span>
       ${V.button('backup','Download backup','download','link')}`;
+    $('#footer').innerHTML=actions+'<p class="maker">Made by <strong>Akshay Sharma</strong></p>';
   }
 
   // Commit to storage before updating a persisted catalog, so a full quota never
@@ -178,7 +178,9 @@
     closePop();
     const changed=drawnPage!==state.page;
     if(!changed && state.page==='home') { Story.sync(state.rows); return; }
-    const old=Motion.positions(), previous=$('#hero');
+    const animate=!panel.open && !state.q.trim();
+    const old=animate && !changed?Motion.positions():new Map();
+    const previous=$('#hero');
     const matches=state.page==='releases'?C.visibleRows(state.rows,state):[];
     const nextKey=state.page==='releases' && !state.q.trim()?V.hero(matches,state.slide):'';
     const focus=main.contains(document.activeElement)?document.activeElement.dataset:null;
@@ -196,7 +198,8 @@
     }
     heroKey=nextKey;
     drawnPage=state.page;
-    Motion.draw(old,changed);
+    if(changed)Motion.watchSections();
+    if(animate)Motion.draw(old,changed);
     if(state.page==='home')Story.watchPosters();
     if(focus?.action && !changed) {
       const target=[...main.querySelectorAll('[data-action]')].find(el=>

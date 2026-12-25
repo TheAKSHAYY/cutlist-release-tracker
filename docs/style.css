@@ -30,7 +30,8 @@ dialog[open] #notice{bottom:calc(5.65rem + env(safe-area-inset-bottom))}
 #notice .tool:hover{background:#9996}
 #notice .link{font-weight:650;text-decoration:underline;text-underline-offset:3px}
 dialog{color:var(--ink);background:var(--paper);position:fixed;border:none;max-height:calc(100dvh - 52px);width:min(540px,100vw - 32px);max-width:100%;overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 72px #10101732;inset:0;margin:auto;border-radius:20px;outline:none;animation:appear .2s ease}
-dialog::backdrop{background:#11131b68;backdrop-filter:blur(4px)}
+dialog::backdrop{background:#11131b85}
+@media(min-width:821px){dialog::backdrop{backdrop-filter:blur(3px)}}
 #confirm{padding:1.56rem;max-width:min(410px,100% - 28px);overflow-wrap:anywhere}
 #confirm h2{font-size:1.32rem}
 #confirm p,.day-list p{color:var(--muted);margin:1rem 0 1.4rem;font-size:.9375rem}

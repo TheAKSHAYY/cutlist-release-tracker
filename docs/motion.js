@@ -5,8 +5,8 @@ const Motion = (() => {
   const ease='cubic-bezier(.22,1,.36,1)';
   function enter(el,delay=0) {
     if(!el||limited())return;
-    el.animate([{opacity:.12,transform:'translateY(18px)'},{opacity:1,transform:'none'}],
-      {duration:360,delay,easing:ease,fill:'backwards'});
+    el.animate([{opacity:.12,transform:'translateY(10px)'},{opacity:1,transform:'none'}],
+      {duration:220,delay,easing:ease,fill:'backwards'});
   }
   // Native scrolling controls when each group starts. Never hide content before
   // first paint, or move a control when a user has already focused it.
@@ -14,16 +14,14 @@ const Motion = (() => {
   function reveal(group) {
     const small=innerWidth<=680;
     const side=group.dataset.reveal==='right'?1:-1;
-    const distance=small?28:Math.min(innerWidth*.066,100);
+    const distance=small?20:Math.min(innerWidth*.05,58);
     const targets=group.matches('.try-box,.print-stack')?[group]:
       [...group.querySelectorAll('.story-kicker,h2,.step,details,p:not(.step p,details p),.story-cta')];
     targets.forEach((el,i)=>{
       if(el.matches(':focus-within'))return;
-      const heading=el.matches('h2,.story-kicker');
-      const start={opacity:0,transform:`translate3d(${side*distance}px,${small?-6:-12}px,0)`};
+      const start={opacity:0,transform:`translate3d(${side*distance}px,${small?-5:-8}px,0)`};
       const end={opacity:1,transform:'translate3d(0,0,0)'};
-      if(heading) { start.filter='blur(4px)';end.filter='blur(0)'; }
-      const run=el.animate([start,end],{duration:small?620:820,delay:Math.min(i*74,260),
+      const run=el.animate([start,end],{duration:small?420:540,delay:Math.min(i*42,126),
         easing:'cubic-bezier(.19,.82,.25,1)',fill:'backwards'});
       run.id='side-entry';
     });
@@ -31,15 +29,11 @@ const Motion = (() => {
   }
   const observer='IntersectionObserver' in window ? new IntersectionObserver(entries=>{
     for(const e of entries) {
-      if(limited()||!e.target.isConnected)continue;
-      if(e.isIntersecting && !revealed.has(e.target)){
-        revealed.add(e.target);
-        reveal(e.target);
-      } else if(!e.isIntersecting && e.boundingClientRect.top>=innerHeight*.9) {
-        // Replay only when returning from above, never on every small scroll.
-        revealed.delete(e.target);
-        e.target.classList.remove('spread-prints');
-      }
+      if(!e.isIntersecting || limited() || !e.target.isConnected)continue;
+      observer.unobserve(e.target);
+      if(revealed.has(e.target))continue;
+      revealed.add(e.target);
+      reveal(e.target);
     }
   },{rootMargin:'0px 0px -32px 0px'}):null;
   function watchSections(){
@@ -74,10 +68,7 @@ const Motion = (() => {
       if(!next.isConnected || next.classList.contains('outgoing'))return;
       next.style.visibility='';
       if(limited()){prior.remove();return;}
-      const animation=next.animate([
-        {opacity:0,transform:'scale(1.025)'},
-        {opacity:1,transform:'scale(1)'}
-      ],{duration:480,easing:ease});
+      const animation=next.animate([{opacity:0},{opacity:1}],{duration:300,easing:ease});
       animation.onfinish=animation.oncancel=()=>prior.remove();
     };
     const img=next.querySelector('img');
@@ -96,7 +87,6 @@ const Motion = (() => {
     return rects;
   }
   function draw(previous,pageChanged) {
-    watchSections();
     if(limited())return;
     if(pageChanged) {
       enter(document.querySelector('.catalog .heading,.other>.heading'));
@@ -110,11 +100,11 @@ const Motion = (() => {
     let count=0;
     for(const [node,old,now] of entries) {
       if(now.top>innerHeight+120||now.bottom<-80) continue;
-      if(!old || Math.abs(old.width-now.width)>20) {enter(node,Math.min(140,30*count++));continue;}
+      if(!old || Math.abs(old.width-now.width)>20) {enter(node,Math.min(84,21*count++));continue;}
       const dx=old.left-now.left,dy=old.top-now.top;
       if(Math.abs(dx)+Math.abs(dy)<2) continue;
       if(Math.abs(dy)>innerHeight/2){enter(node);continue;}
-      node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:305,easing:ease});
+      node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:235,easing:ease});
     }
   }
   function checklist(el,before,r) {

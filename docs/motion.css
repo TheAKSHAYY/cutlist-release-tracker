@@ -66,13 +66,13 @@ h1,h2,.brand,.card-copy strong,.clip strong,.stats strong{font-family:var(--disp
   .btn.glass{margin-top:1.24rem}
 }
 @media(prefers-reduced-motion:no-preference){
-  .pitch h1 b{animation:mask-up .65s var(--ease) .08s backwards}
-  .pitch h1 span:nth-child(2) b{animation-delay:.17s}
-  .pitch .story-kicker,.pitch p,.story-actions,.scene-bar,.hint p,.questions details[open] p{animation:slide-up .7s var(--ease) backwards}
-  .pitch .story-kicker:before{transform-origin:left;animation:rule-grow .7s var(--ease)}
-  .pitch p{animation-delay:.28s}
-  .story-actions{animation-delay:.38s}
-  .scene-bar{animation-delay:.5s}
+  .pitch h1 b{animation:mask-up .46s var(--ease) .035s backwards}
+  .pitch h1 span:nth-child(2) b{animation-delay:.095s}
+  .pitch .story-kicker,.pitch p,.story-actions,.scene-bar,.hint p,.questions details[open] p{animation:slide-up .42s var(--ease) backwards}
+  .pitch .story-kicker:before{transform-origin:left;animation:rule-grow .42s var(--ease)}
+  .pitch p{animation-delay:.13s}
+  .story-actions{animation-delay:.16s}
+  .scene-bar{animation-delay:.2s}
   .reel-item .still{transition:transform .35s var(--ease)}
   .reel-item:has([aria-pressed=true]) .reel-copy strong{animation:resolve-title .3s ease-out}
   .hero.reveal .hero-art:only-child{animation:soft-in .32s ease-out}
@@ -80,26 +80,23 @@ h1,h2,.brand,.card-copy strong,.clip strong,.stats strong{font-family:var(--disp
   .reel-item:hover .open-track{transform:rotate(5deg)}
   dialog[open]::backdrop{animation:soft-in .22s ease-out}
   #pop[popover].shown{animation:menu-in .18s var(--ease)}
-   .scene .hero-art:only-child:not(.outgoing) img{animation:push-in 4.8s cubic-bezier(.15,.5,.25,1)}
-  .hero.reveal .eyebrow,.hero.reveal h2,.hero.reveal .hero-meta,.hero.reveal .hero-tools{animation:slide-up .42s var(--ease) backwards}
+  .hero.reveal .eyebrow,.hero.reveal h2,.hero.reveal .hero-meta,.hero.reveal .hero-tools{animation:slide-up .28s var(--ease) backwards}
   .hero.reveal h2{animation-delay:70ms}
   .hero.reveal .hero-meta{animation-delay:85ms}
   .hero.reveal .hero-tools{animation-delay:115ms}
   .hero .eyebrow i{animation:pulse 2.1s ease-out 2}
   .month.shift{animation:slide-up .35s var(--ease)}
   .swatch[aria-pressed=true],.task input:checked,.try-tasks input:checked{animation:tick .3s ease-out}
-  .details[open] .detail-copy{animation:slide-up .45s var(--ease) .08s backwards}
+  .details[open] .detail-copy{animation:slide-up .26s var(--ease) .035s backwards}
   .bar nav a[aria-current=page]::after{animation:rule-grow .34s var(--ease)}
-  ::view-transition-new(root){animation:aperture .52s var(--ease) both}
+  ::view-transition-new(root){animation:soft-in .2s ease-out both}
   ::view-transition-old(root){animation:none}
 }
-@keyframes aperture{from{clip-path:circle(0 at 90% 0)}to{clip-path:circle(150% at 90% 0)}}
 @keyframes mask-up{from{transform:translateY(108%)}}
 @keyframes resolve-title{from{opacity:.4;filter:blur(3px)}}
 @keyframes soft-in{from{opacity:0}}
 @keyframes menu-in{from{opacity:0;transform:translateY(4px) scale(.985)}}
-@keyframes push-in{from{scale:1.055}}
-@keyframes slide-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slide-up{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @keyframes rule-grow{from{transform:scaleX(.05)}}
 @keyframes tick{50%{transform:scale(1.17)}}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #ff692c98}85%,100%{box-shadow:0 0 0 9px #ff692c00}}

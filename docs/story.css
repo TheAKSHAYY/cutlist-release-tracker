@@ -61,7 +61,7 @@ body[data-page=home]{
   padding:12px;box-shadow:inset 0 1px #ffffff09,0 12px 48px #0003;
 }
 @supports (backdrop-filter:blur(1px)){
-  .scene-bar{background:linear-gradient(120deg,#44372c66,#1617198c);backdrop-filter:blur(20px) saturate(125%)}
+  .scene-bar{background:linear-gradient(120deg,#44372c66,#1617198c);backdrop-filter:blur(8px)}
 }
 .reel-label{display:grid;gap:6px;flex:none;padding:0 .75rem 0 1rem}
 .reel-label .mono{display:flex;align-items:center;gap:8px;color:#ffe8d9}
@@ -183,7 +183,7 @@ body[data-page=home]{
   .reel-item .still{width:44px;height:44px}
   .reel-item button[data-action=scene]{gap:10px}
   .reel-copy>span{font-size:.75rem}
-  .scene-bar{gap:8px;padding:8px}
+  .scene-bar{gap:8px;padding:8px;background:linear-gradient(120deg,#30241fde,#151415e8);backdrop-filter:none}
   .reel-tracks{gap:4px}
   .workflow,.questions{grid-template-columns:1fr;gap:36px}
   .workflow,.questions{padding-block:4.5rem}
@@ -339,7 +339,7 @@ body[data-page=home]{
 .print canvas,.print .art{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
 .print .tile{width:126%}
 @media (prefers-reduced-motion:no-preference){
-  .print-stack.spread-prints .print:not(:first-child){animation:fan-out .95s var(--ease) .12s backwards}
+  .print-stack.spread-prints .print:not(:first-child){animation:fan-out .56s var(--ease) .06s backwards}
   @keyframes fan-out{from{transform:translate(0,6%) rotate(0);opacity:.3}}
   @supports (animation-timeline:view()){
     .opening{view-timeline-name:--intro}
