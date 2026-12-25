@@ -61,6 +61,17 @@ const Cutlist = (() => {
     return rows.filter(r => !isReleased(r) && r.date >= base)
       .sort((a,b) => a.date.localeCompare(b.date) || b.updated-a.updated);
   }
+  // Use the same local calendar boundaries in search, Insights and the launch queue.
+  function inWindow(r, windowKey, base=today()) {
+    switch (windowKey) {
+      case 'week': return !isReleased(r) && r.date >= base && r.date < plusDays(base,7);
+      case 'late': return !isReleased(r) && r.date < base;
+      case 'open': return !isReleased(r) && pending(r)>0;
+      default: return true;
+    }
+  }
+  const defaultSort = tab => tab==='Released'?'latest':tab==='Upcoming'?'earliest':'updated';
+  const sortKey = filter => !filter.sort || filter.sort==='auto' ? defaultSort(filter.tab) : filter.sort;
   function visibleRows(rows, filter, base=today()) {
     const terms = (filter.q || '').trim().toLowerCase().split(/\s+/);
     const comparators = {
@@ -75,9 +86,19 @@ const Cutlist = (() => {
       if (filter.type && filter.type !== r.type) return false;
       if (filter.status && filter.status !== r.status) return false;
       if (filter.channel && !r.platforms.includes(filter.channel)) return false;
+      if (!inWindow(r,filter.windowKey,base)) return false;
+      if (filter.from && r.date < filter.from || filter.to && r.date > filter.to) return false;
       const text = [r.title,r.artist,r.type,r.status,r.date,...r.platforms].join(' ').toLowerCase();
       return terms.every(t => text.includes(t));
-    }).sort(comparators[filter.sort] || comparators.updated);
+    }).sort(comparators[sortKey(filter)] || comparators.updated);
+  }
+  function spotlight(rows, base=today()) {
+    const next=queue(rows,base);
+    if(next.length) return next.slice(0,3);
+    // With no upcoming launch, surface missed dates before archived work.
+    const late=rows.filter(r=>inWindow(r,'late',base));
+    return (late.length?late:rows.filter(isReleased))
+      .sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated).slice(0,3);
   }
   function monthDays(month) {
     const first = month.slice(0,7) + '-01';
@@ -142,7 +163,8 @@ const Cutlist = (() => {
     return lines.map(fold).join('\r\n')+'\r\n';
   }
   return { types, stages, channels, film, iso, localDate, today, plusDays, daysAway, pretty,
-    countdown, checklist, examples, isReleased, pending, queue, visibleRows, monthDays, validate, calendarFile, releaseBrief };
+    countdown, checklist, examples, isReleased, pending, queue, visibleRows, monthDays, validate, calendarFile, releaseBrief,
+    inWindow, sortKey, spotlight };
 })();
 if (typeof module !== 'undefined') module.exports = Cutlist;
 

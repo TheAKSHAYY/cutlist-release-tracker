@@ -6,40 +6,87 @@ const Motion = (() => {
   function enter(el,delay=0) {
     if(!el||limited())return;
     el.animate([{opacity:.12,transform:'translateY(18px)'},{opacity:1,transform:'none'}],
-      {duration:540,delay,easing:ease,fill:'backwards'});
+      {duration:360,delay,easing:ease,fill:'backwards'});
+  }
+  // Native scrolling controls when each group starts. Never hide content before
+  // first paint, or move a control when a user has already focused it.
+  const revealed=new WeakSet();
+  function reveal(group) {
+    const small=innerWidth<=680;
+    const side=group.dataset.reveal==='right'?1:-1;
+    const distance=small?28:Math.min(innerWidth*.066,100);
+    const targets=group.matches('.try-box,.print-stack')?[group]:
+      [...group.querySelectorAll('.story-kicker,h2,.step,details,p:not(.step p,details p),.story-cta')];
+    targets.forEach((el,i)=>{
+      if(el.matches(':focus-within'))return;
+      const heading=el.matches('h2,.story-kicker');
+      const start={opacity:0,transform:`translate3d(${side*distance}px,${small?-6:-12}px,0)`};
+      const end={opacity:1,transform:'translate3d(0,0,0)'};
+      if(heading) { start.filter='blur(4px)';end.filter='blur(0)'; }
+      const run=el.animate([start,end],{duration:small?620:820,delay:Math.min(i*74,260),
+        easing:'cubic-bezier(.19,.82,.25,1)',fill:'backwards'});
+      run.id='side-entry';
+    });
+    if(group.matches('.print-stack'))group.classList.add('spread-prints');
   }
   const observer='IntersectionObserver' in window ? new IntersectionObserver(entries=>{
-    for(const e of entries) if(e.isIntersecting) {
-      observer.unobserve(e.target);
-      enter(e.target, e.target.previousElementSibling?72:0);
+    for(const e of entries) {
+      if(limited()||!e.target.isConnected)continue;
+      if(e.isIntersecting && !revealed.has(e.target)){
+        revealed.add(e.target);
+        reveal(e.target);
+      } else if(!e.isIntersecting && e.boundingClientRect.top>=innerHeight*.9) {
+        // Replay only when returning from above, never on every small scroll.
+        revealed.delete(e.target);
+        e.target.classList.remove('spread-prints');
+      }
     }
-  },{rootMargin:'0px 0px -4% 0px'}):null;
+  },{rootMargin:'0px 0px -32px 0px'}):null;
+  function watchSections(){
+    observer?.disconnect();
+    if(!limited())document.querySelectorAll('[data-reveal]').forEach(el=>observer?.observe(el));
+  }
+  preference.addEventListener?.('change',()=>{
+    if(limited())document.getAnimations?.().forEach(a=>{if(a.id==='side-entry')a.cancel()});
+    watchSections();
+  });
+  document.addEventListener('focusin',event=>{
+    if(!event.target.matches(':focus-visible'))return;
+    const group=event.target.closest('[data-reveal]');
+    group?.getAnimations({subtree:true}).forEach(a=>{if(a.id==='side-entry')a.finish()});
+  });
 
-  // Cover the previous scene until the replacement has decoded, including rapid swipes.
-  function wipe(container,prior) {
+  // Keep one decoded cover visible while the next one loads, even on rapid swipes.
+  function visibleCover(container) {
+    const current=container?.querySelector('.hero-art:not(.outgoing)');
+    if(current?.style.visibility==='hidden')return container.querySelector('.outgoing') || current;
+    return current;
+  }
+  function dissolve(container,prior) {
     const next=container.querySelector('.hero-art');
     if(!prior || !next || limited())return;
+    prior.style.visibility='';
+    prior.getAnimations().forEach(animation=>animation.cancel());
     prior.classList.add('outgoing');
     container.insertBefore(prior,next);
-    const img=next.querySelector('img');
     next.style.visibility='hidden';
     const ready=()=>{
       if(!next.isConnected || next.classList.contains('outgoing'))return;
       next.style.visibility='';
-      const anim=next.animate([
-        {clipPath:'inset(0 100% 0 0)',opacity:.4},
-        {clipPath:'inset(0 0 0 0)',opacity:1}
-      ],{duration:720,easing:ease});
-      anim.onfinish=anim.oncancel=()=>prior.remove();
+      if(limited()){prior.remove();return;}
+      const animation=next.animate([
+        {opacity:0,transform:'scale(1.025)'},
+        {opacity:1,transform:'scale(1)'}
+      ],{duration:480,easing:ease});
+      animation.onfinish=animation.oncancel=()=>prior.remove();
     };
+    const img=next.querySelector('img');
     if(img?.decode)img.decode().then(ready,ready);else ready();
   }
   function replaceArt(el,html) {
-    const prior=el.querySelector('.hero-art:not(.outgoing)') || el.firstElementChild;
+    const prior=visibleCover(el);
     el.innerHTML=html;
-    prior.style.visibility='';
-    prior.getAnimations().forEach(a=>a.cancel());
-    wipe(el,prior);
+    dissolve(el,prior);
   }
 
   const cards=()=>[...document.querySelectorAll('.card-open,.name-cell')].slice(0,36);
@@ -49,13 +96,12 @@ const Motion = (() => {
     return rects;
   }
   function draw(previous,pageChanged) {
-    observer?.disconnect();
+    watchSections();
     if(limited())return;
-    document.querySelectorAll('[data-reveal]').forEach(el=>observer?.observe(el));
     if(pageChanged) {
       enter(document.querySelector('.catalog .heading,.other>.heading'));
       enter(document.querySelector('.toolbar,.month-bar'),65);
-      document.querySelectorAll('.stats>div,.insight-grid>.box').forEach((el,i)=>enter(el,45*i));
+      document.querySelectorAll('.stats>button,.insight-grid>.box').forEach((el,i)=>enter(el,45*i));
       document.querySelectorAll('.break-row .meter i').forEach(el=>el.animate(
         [{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:650,delay:180,easing:ease,fill:'backwards'}));
     }
@@ -64,11 +110,11 @@ const Motion = (() => {
     let count=0;
     for(const [node,old,now] of entries) {
       if(now.top>innerHeight+120||now.bottom<-80) continue;
-      if(!old || Math.abs(old.width-now.width)>20) {enter(node,Math.min(260,40*count++));continue;}
+      if(!old || Math.abs(old.width-now.width)>20) {enter(node,Math.min(140,30*count++));continue;}
       const dx=old.left-now.left,dy=old.top-now.top;
       if(Math.abs(dx)+Math.abs(dy)<2) continue;
       if(Math.abs(dy)>innerHeight/2){enter(node);continue;}
-      node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:410,easing:ease});
+      node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:305,easing:ease});
     }
   }
   function checklist(el,before,r) {
@@ -95,5 +141,5 @@ const Motion = (() => {
     if(limited()||!document.startViewTransition){apply();return;}
     document.startViewTransition(apply);
   };
-  return {enter,limited,positions,draw,wipe,replaceArt,checklist,theme};
+  return {enter,limited,watchSections,positions,draw,visibleCover,dissolve,replaceArt,checklist,theme};
 })();

@@ -38,7 +38,7 @@ test('empty results and a new catalog have distinct recovery actions', () => {
 test('the landing page offers direct entry and an independent interactive preview', () => {
   const story=fs.readFileSync(path.join(__dirname,'../docs/story.js'),'utf8');
   const result=vm.runInNewContext(code+'\n'+story+'\nStory.render();',{Cutlist:C});
-  assert.match(result,/href="#releases" data-page="releases">Start planning/);
+  assert.match(result,/href="#releases" data-page="releases">Open tracker/);
   assert.equal((result.match(/data-action="scene"/g)||[]).length,3);
   assert.equal((result.match(/data-action="preview"/g)||[]).length,3);
   assert.match(result,/id="workflow"/);
@@ -68,3 +68,62 @@ test('a custom cover is left intact in a featured slide',()=>{
   assert.doesNotMatch(banner,/Next release/);
 });
 
+test('filtered posters, slide controls, counts and grid use the same results',()=>{
+  const archive=view.catalog({...state,tab:'Released'});
+  assert.match(archive,/Latest release/);
+  assert.doesNotMatch(archive,/Solar Drift|Up next/);
+  assert.match(archive,/Show Soft Static/);
+  assert.match(archive,/class="count" aria-live="polite">4/);
+  const filtered=view.catalog({...state,type:'Short film',status:'In review'});
+  assert.match(filtered,/Into the Pines/);
+  assert.doesNotMatch(filtered,/Solar Drift|Next release/);
+  assert.doesNotMatch(view.catalog({...state,type:'EP',channel:'Cinema'}),/id="hero"/);
+  assert.doesNotMatch(view.catalog({...state,q:'Mira'}),/id="hero"/);
+});
+test('release cards show artist credit and checklist completion without hover',()=>{
+  const html=view.catalog({...state,tab:'Upcoming'});
+  assert.match(html,/Arin Rao/);
+  assert.match(html,/3 of 4 tasks complete/);
+  assert.match(html,/4 of 4 tasks complete/);
+  assert.doesNotMatch(view.catalog({...state,tab:'Released'}),/class="readiness/);
+});
+test('the home queue opens live records and leaves the tour independent',()=>{
+  const story=fs.readFileSync(path.join(__dirname,'../docs/story.js'),'utf8');
+  const home=vm.runInNewContext(code+'\n'+story+'\nStory;', {Cutlist:C});
+  const custom={...state.rows[4],id:'custom-film',title:'A & B <film>'};
+  const html=home.render([custom]);
+  assert.match(html,/data-action="spotlight"[^>]*data-id="custom-film"/);
+  assert.match(html,/A &amp; B &lt;film&gt;/);
+  assert.doesNotMatch(html,/<film>/);
+  assert.equal((html.match(/data-action="preview"/g)||[]).length,3);
+  const empty=home.render([]);
+  assert.match(empty,/Your calendar is clear/);
+  assert.doesNotMatch(empty,/data-action="spotlight"/);
+});
+test('insights has shortcuts to filtered results and filter menu accepts both dates',()=>{
+  const html=view.insights(state);
+  assert.equal((html.match(/data-action="scope"/g)||[]).length,4);
+  const inputs=view.popup('filter',null,{...state,from:'2026-12-23',to:'2026-12-31'});
+  assert.match(inputs,/name="from" value="2026-12-23"/);
+  assert.match(inputs,/name="to" value="2026-12-31"/);
+});
+test('the PNG renderer accepts only the six visible fields and exact export sizes', async()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../docs/poster.js'),'utf8');
+  const labels=[];
+  class Image {naturalWidth=2172;naturalHeight=724;async decode(){}}
+  const ctx={measureText:s=>({width:s.length*11}),createLinearGradient:()=>({addColorStop(){}}),
+    save(){},restore(){},translate(){},transform(){},scale(){},beginPath(){},arc(){},fill(){},
+    drawImage(){},fillRect(){},fillText:s=>labels.push(s)};
+  const canvas={getContext:()=>ctx};
+  const poster=vm.runInNewContext(code+'\nPoster;', {Cutlist:C,Image,document:{fonts:{load:async()=>{}}}});
+  const row=state.rows[4];
+  for(const [format,height] of Object.entries({portrait:1350,square:1080,story:1920})){
+    labels.length=0;
+    await poster.paint(canvas,row,format);
+    assert.equal(canvas.width,1080);
+    assert.equal(canvas.height,height);
+    const visible=labels.join(' ');
+    for(const value of [row.title.toUpperCase(),row.artist,row.type.toUpperCase(),C.pretty(row.date).toUpperCase(),...row.platforms])assert.ok(visible.includes(value));
+    for(const value of [row.notes,row.status,...row.checks.map(c=>c.label)])assert.ok(!visible.includes(value));
+  }
+});

@@ -11,11 +11,12 @@
     try { localStorage.setItem(key,data); return true; }
     catch { return false; }
   }
-  const cleanFilter = {tab:'All',status:'',type:'',channel:'',q:''};
+  const filterFields={status:'',type:'',channel:'',windowKey:'',from:'',to:''};
+  const cleanFilter = {tab:'All',...filterFields,q:''};
   const pageId = () => Object.hasOwn(V.pages,location.hash.slice(1))?location.hash.slice(1):'home';
   const chapter = () => Story.chapters.includes(location.hash.slice(1))?location.hash.slice(1):'home';
   const state = {
-    ...cleanFilter, rows:[], page:pageId(), slide:0, sort:'updated', month:C.today().slice(0,7)+'-01',
+    ...cleanFilter, rows:[], page:pageId(), slide:0, sort:'auto', month:C.today().slice(0,7)+'-01',
     layout:read(keys.layout)==='list'?'list':'grid', dark:read(keys.dark)!=='false'
   };
   let temporary = false, corrupted = false;
@@ -84,6 +85,7 @@
     hideFloat(pop);
     owner.setAttribute('aria-expanded','false');
     popupOwner=null;
+    pop.replaceChildren();
     document.body.append(pop);
     if (restore && owner.isConnected) owner.focus({preventScroll:true});
   }
@@ -103,7 +105,7 @@
     const y=innerHeight-a.bottom>=h+16?a.bottom+7:a.top>h+15?a.top-h-7:innerHeight-h-12;
     pop.style.left=Math.max(12,Math.min(innerWidth-w-12,x))+'px';
     pop.style.top=Math.max(12,y)+'px';
-    pop.querySelector('button,select')?.focus({preventScroll:true});
+    (pop.querySelector('select') || pop.querySelector('button'))?.focus({preventScroll:true});
   }
 
   let selected, draft, editorDirty, sourceFocus, returnId, confirmAction, editorConflict;
@@ -161,23 +163,41 @@
     }
     selected=null; returnId=original; editorDirty=false; editorConflict=false;
     preparePanel('edit-panel',V.editor(draft,Boolean(existing&&!copy)));
+    scheduleNote();
+  }
+  // Let the editor keep a double bill. A shared release date is not an error.
+  function scheduleNote() {
+    const date=$('#editor').elements.date.value;
+    const sameDay=state.rows.filter(r=>r.id!==draft.id && r.date===date);
+    const names=sameDay.slice(0,2).map(r=>r.title).join(' and ');
+    const other=sameDay.length>2?' and '+(sameDay.length-2)+' more':'';
+    $('#date-note').textContent=sameDay.length?'Also on this date — '+names+other+'.':'';
   }
   let drawnPage='', heroKey='';
   function refresh() {
     closePop();
     const changed=drawnPage!==state.page;
-    if(!changed && state.page==='home')return;
+    if(!changed && state.page==='home') { Story.sync(state.rows); return; }
     const old=Motion.positions(), previous=$('#hero');
-    const nextKey=state.page==='releases' && !state.q.trim()?V.hero(state.rows,state.slide):'';
+    const matches=state.page==='releases'?C.visibleRows(state.rows,state):[];
+    const nextKey=state.page==='releases' && !state.q.trim()?V.hero(matches,state.slide):'';
     const focus=main.contains(document.activeElement)?document.activeElement.dataset:null;
-    main.innerHTML=state.page==='home'?Story.render():state.page==='calendar'?V.calendar(state):
-      state.page==='insights'?V.insights(state):V.catalog(state);
+    main.innerHTML=state.page==='home'?Story.render(state.rows):state.page==='calendar'?V.calendar(state):
+      state.page==='insights'?V.insights(state):V.catalog(state,matches,nextKey);
     const hero=$('#hero');
     if(hero && previous && nextKey===heroKey)hero.replaceWith(previous);
-    else if(hero)hero.classList.add('reveal');
+    else if(hero) {
+      const prior=Motion.visibleCover(previous);
+      const next=Motion.visibleCover(hero);
+      const artChanged=prior && (prior.classList[1]!==next.classList[1] ||
+        prior.querySelector('img')?.src!==next.querySelector('img')?.src);
+      if(artChanged || !previous)hero.classList.add('reveal');
+      if(artChanged) Motion.dissolve(hero,prior);
+    }
     heroKey=nextKey;
     drawnPage=state.page;
     Motion.draw(old,changed);
+    if(state.page==='home')Story.watchPosters();
     if(focus?.action && !changed) {
       const target=[...main.querySelectorAll('[data-action]')].find(el=>
         ['action','id','value','index','date'].every(k=>el.dataset[k]===focus[k]));
@@ -196,10 +216,10 @@
     document.querySelector('meta[name=theme-color]').content=dark?'#111112':'#fbfbfa';
     document.title='Cutlist — '+(home?'Film and music release tracker':V.pages[state.page]);
   }
-  function navigate(page) {
+  function navigate(page,filters={}) {
     if(panel.open) closePanel();
     state.page=page;
-    Object.assign(state,cleanFilter,{slide:0});
+    Object.assign(state,cleanFilter,{slide:0},filters);
     $('#utilities').classList.remove('expanded');
     hideFloat(notice);
     paintHeader(); refresh(); footer();
@@ -207,28 +227,29 @@
     else window.scrollTo(0,0);
     main.focus({preventScroll:true});
   }
-  function go(page) {
+  function go(page,filters) {
     if (location.hash!=='#'+page) history.pushState(null,'','#'+page);
-    navigate(page);
+    navigate(page,filters);
   }
   window.addEventListener('popstate',()=>navigate(pageId()));
   function resetFilters() {
-    Object.assign(state,cleanFilter);
+    Object.assign(state,cleanFilter,{slide:0});
     paintHeader();
     refresh();
   }
   function setSlide(delta, absolute) {
-    const n=C.queue(state.rows).slice(0,3).length;
+    const matches=C.visibleRows(state.rows,state);
+    const n=C.spotlight(matches).length;
     if (n<=1) return;
     state.slide=absolute??((state.slide+delta+n)%n);
     const old=$('#hero');
     if (!old) return;
     const focus = document.activeElement.closest('#hero button');
-    const prior=old.querySelector('.hero-art:not(.outgoing)');
-    heroKey=V.hero(state.rows,state.slide);
+    const prior=Motion.visibleCover(old);
+    heroKey=V.hero(matches,state.slide);
     old.outerHTML=heroKey;
     $('#hero').classList.add('reveal');
-    Motion.wipe($('#hero'),prior);
+    Motion.dissolve($('#hero'),prior);
     if (focus) $('#hero [data-action="'+focus.dataset.action+'"]'+(focus.dataset.index?'[data-index="'+focus.dataset.index+'"]':''))?.focus({preventScroll:true});
   }
   function changeStatus(r,status) {
@@ -239,6 +260,7 @@
       state.slide=0;
       if(state.tab!=='All' && (state.tab==='Released')!==(status==='Released')) state.tab='All';
       if(state.status && state.status!==status) state.status='';
+      if(status==='Released') state.windowKey='';
       refresh();
       if(panel.open) {
         $('.detail-copy .status')?.replaceWith(document.createRange().createContextualFragment(V.pill(find(r.id))));
@@ -292,7 +314,7 @@
     const returnDetail=editing&&returnId;
     closePanel(); state.slide=0;
     if(state.page==='releases') {
-      if(!editing) state.sort='updated';
+      if(!editing) state.sort='auto';
       if(!C.visibleRows([record],state).length) Object.assign(state,cleanFilter);
     }
     if(state.page==='calendar') state.month=record.date.slice(0,7)+'-01';
@@ -357,6 +379,51 @@
     }
   }
 
+  function openCard(r) {
+    if(!r)return;
+    returnId=panel.open?selected:null;
+    selected=r.id;
+    preparePanel('poster-panel',V.poster(r));
+    drawCard('portrait');
+  }
+  async function drawCard(format) {
+    const r=find(selected), preview=$('.poster-preview');
+    const saveBtn=$('[data-action="save-card"]');
+    const canvas=document.createElement('canvas');
+    const label=[r.title,r.artist,r.type,C.pretty(r.date),...r.platforms].join(', ');
+    canvas.setAttribute('aria-label',label);
+    canvas.setAttribute('role','img');
+    const {title,artist,type,art,date,platforms}=r;
+    saveBtn.disabled=true;
+    preview.setAttribute('aria-busy','true');
+    preview.dataset.format=format;
+    $('#resolution').textContent='1080 × '+Poster.formats[format]+' px';
+    for(const el of panel.querySelectorAll('[data-action="format"]'))el.setAttribute('aria-pressed',String(el.dataset.value===format));
+    // Ignore a pending decode after closing the panel or choosing another ratio.
+    const active=()=>preview.isConnected && preview.dataset.format===format;
+    try {
+      await Poster.paint(canvas,{title,artist,type,art,date,platforms},format);
+      if(!active())return;
+      preview.replaceChildren(canvas);
+      saveBtn.disabled=false;
+    } catch {
+      if(active()) preview.textContent='Could not prepare this cover. Choose another artwork and try again.';
+    } finally { if(active())preview.setAttribute('aria-busy','false'); }
+  }
+  function saveCard(r) {
+    const canvas=$('.poster-preview canvas');
+    if(!canvas || !r)return;
+    const stem=r.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'release';
+    const filename=stem+'-'+canvas.width+'x'+canvas.height+'.png';
+    try {
+      canvas.toBlob(blob=>{
+        if(blob)download(blob,'image/png',filename);
+        else toast('Could not save this card. Try again.',null,true);
+      },'image/png');
+    } catch {
+      toast('Use the hosted demo or a local web server to download cards.',null,true);
+    }
+  }
   function download(text,mime,filename) {
     const link=document.createElement('a');
     link.download=filename; link.href=URL.createObjectURL(new Blob([text],{type:mime}));
@@ -376,7 +443,7 @@
   }
   function replaceCatalog(rows) {
     if(!commit(rows,true)) return;
-    state.sort='updated'; state.month=C.today().slice(0,7)+'-01';
+    state.sort='auto'; state.month=C.today().slice(0,7)+'-01';
     go('releases'); toast('Catalog updated');
   }
   function moveMonth(step) {
@@ -390,9 +457,11 @@
 
   function search(input) {
     state.q=input.value;
+    state.slide=0;
     input.parentElement.classList.toggle('has-value',!!state.q);
     if (state.page!=='releases') {
       history.pushState(null,'','#releases'); state.page='releases';
+      document.body.dataset.page=state.page;
       $('#pages').innerHTML=V.header(state).nav;
       document.title='Cutlist — Releases';
     }
@@ -413,9 +482,17 @@
     const form=e.target;
     if (form.id==='editor') saveEditor(form);
     if (form.id==='filters') {
-      Object.assign(state,Object.fromEntries(new FormData(form)));
+      const filters=Object.fromEntries(new FormData(form));
+      if(filters.from && filters.to && filters.from>filters.to) {
+        form.elements.to.setCustomValidity('End date must be on or after the start date.');
+        form.elements.to.reportValidity();
+        return;
+      }
+      Object.assign(state,filters,{slide:0});
+      if(state.windowKey && (state.tab==='Released'||state.windowKey==='late'))state.tab='All';
       if(state.status && state.tab!=='All' && (state.status==='Released')!==(state.tab==='Released')) state.tab='All';
       refresh();
+      $('[data-action="filter"]').focus({preventScroll:true});
     }
     if (form.id==='add-task') {
       const label=form.elements.task.value.trim();
@@ -428,7 +505,14 @@
   document.addEventListener('input',e=>{
     const el=e.target;
     if(el.id==='find') search(el);
+    const filters=el.closest('#filters');
+    if(filters){
+      filters.elements.to.setCustomValidity('');
+      if(el.name==='windowKey' && el.value && filters.elements.status.value==='Released')filters.elements.status.value='';
+      if(el.name==='status' && el.value==='Released')filters.elements.windowKey.value='';
+    }
     if(el.closest('#editor')) {
+      if(el.name==='date') scheduleNote();
       el.setCustomValidity?.('');
       $('#editor').elements.date.setCustomValidity('');
       editorDirty=true;
@@ -477,9 +561,14 @@
     closePop();
     switch(action) {
       case 'home': e.preventDefault(); go('home'); break;
-      case 'scene': case 'preview': case 'menu': case 'step': case 'pick-day':
+      case 'scene': case 'scene-step': case 'preview': case 'menu': case 'step': case 'pick-day':
         Story.handle(action,el); break;
       case 'plan': go('releases'); edit(); break;
+      case 'spotlight': go('releases'); if(r) detail(r); break;
+      case 'scope':
+        go('releases',{tab:value==='released'?'Released':'All',
+          windowKey:value==='week'||value==='open'?value:'',sort:'auto'});
+        break;
       case 'show-calendar': {
         if(!r)break;
         state.month=r.date.slice(0,7)+'-01';
@@ -510,13 +599,14 @@
       case 'undo': { const cb=undo; undo=null; cb?.(); break; }
       case 'hide-notice': hideFloat(notice); break;
       case 'tab':
-        state.tab=value;
+        state.tab=value; state.slide=0;
+        if(value==='Released'||(value==='Upcoming' && state.windowKey==='late'))state.windowKey='';
         if(state.status && value!=='All' && (value==='Released')!==(state.status==='Released')) state.status='';
         refresh(); break;
-      case 'sort-by': state.sort=value; refresh(); break;
+      case 'sort-by': state.sort=value; refresh(); $('[data-action="sort"]').focus({preventScroll:true}); break;
       case 'grid': case 'list': state.layout=action; save(keys.layout,action); refresh(); break;
-      case 'clear-filters': Object.assign(state,{type:'',status:'',channel:''}); refresh(); break;
-      case 'clear-chip': state[value]=''; refresh(); break;
+      case 'clear-filters': Object.assign(state,filterFields,{slide:0}); refresh(); break;
+      case 'clear-chip': state[value]=''; state.slide=0; refresh(); break;
       case 'reset': resetFilters(); break;
       case 'change': changeStatus(r,value); break;
       case 'choose-art':
@@ -538,7 +628,11 @@
       case 'next-month': moveMonth(1); break;
       case 'today': state.month=C.today().slice(0,7)+'-01'; refresh(); break;
       case 'day': selected=null; preparePanel('day-panel',V.day(state.rows,date)); break;
-      case 'status-filter': go('releases'); state.status=value; refresh(); $('.catalog').scrollIntoView(); break;
+      case 'status-filter': go('releases',{status:value}); break;
+      case 'home-card': go('releases'); openCard(r); break;
+      case 'poster': openCard(r); break;
+      case 'format': drawCard(value); break;
+      case 'save-card': saveCard(r); break;
       case 'copy-brief': copyBrief(r); break;
       case 'event': case 'export-ics':
         download(C.calendarFile(r?[r]:state.rows),'text/calendar;charset=utf-8',r?'cutlist-'+r.date+'.ics':'cutlist-calendar.ics'); break;
@@ -558,7 +652,7 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape' && popupOwner) {e.preventDefault();closePop(true);return;}
     if(e.key==='Tab' && popupOwner) {
-      const list=[...pop.querySelectorAll('select, button:not([disabled])')];
+      const list=[...pop.querySelectorAll('select, input, button:not([disabled])')];
       if((e.shiftKey && document.activeElement===list[0]) || (!e.shiftKey && document.activeElement===list.at(-1))) {
         e.preventDefault(); (e.shiftKey?list.at(-1):list[0]).focus();
       }
@@ -570,7 +664,7 @@
       if(['ArrowRight','ArrowLeft'].includes(e.key) && e.target.closest('.opening')) {
         e.preventDefault();
         Story.swipe(e.key==='ArrowRight'?1:-1);
-        $('.opening button[aria-pressed=true]')?.focus({preventScroll:true});
+        if(!e.target.closest('.scene-step')) $('.opening [data-action=scene][aria-pressed=true]')?.focus({preventScroll:true});
       }
       return;
     }
@@ -578,6 +672,9 @@
       e.preventDefault(); clearSearch(); return;
     }
     if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select')) return;
+    if(['ArrowRight','ArrowLeft'].includes(e.key)&&e.target.closest('#hero')){
+      e.preventDefault(); setSlide(e.key==='ArrowRight'?1:-1); return;
+    }
     if(e.key==='/') {e.preventDefault(); focusSearch();}
     if(e.key.toLowerCase()==='n') {e.preventDefault(); edit();}
   });
@@ -606,6 +703,7 @@
       const id=selected;
       if (panel.open && !draft) closePanel();
       state.rows=incoming;
+      if(draft) scheduleNote();
       refresh();
       if (id && find(id)) detail(find(id));
       toast(conflict?'This release changed in another tab. Your draft is safe.':'Catalog updated in another tab.');
@@ -618,4 +716,3 @@
   paintHeader(); refresh(); footer();
   if(state.page==='home') Story.goTo(chapter(),false);
 })();
-

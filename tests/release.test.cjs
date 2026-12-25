@@ -84,3 +84,33 @@ test('non-ASCII release names round trip without extra dependencies', () => {
   assert.deepEqual(C.validate(JSON.parse(JSON.stringify([record]))),[record]);
 });
 
+test('automatic sorting shows the nearest launch and most recent archive entry first',()=>{
+  const subset=[...rows].reverse();
+  assert.equal(C.visibleRows(subset,{tab:'Upcoming',sort:'auto'},base)[0].title,'Solar Drift');
+  assert.equal(C.visibleRows(subset,{tab:'Released',sort:'auto'},base)[0].title,'Soft Static');
+  assert.equal(query({tab:'Released',sort:'earliest'})[0].title,'Night Transit');
+});
+test('next seven days includes today through day six, across a year boundary',()=>{
+  const day='2026-12-29';
+  const entries=[-1,0,6,7].map(n=>({...rows[0],date:C.plusDays(day,n)}));
+  entries.push({...rows[2],date:day});
+  assert.deepEqual(C.visibleRows(entries,{windowKey:'week'},day).map(r=>r.date),[day,'2027-01-04']);
+  assert.deepEqual(C.visibleRows(entries,{windowKey:'late'},day).map(r=>r.date),['2026-12-28']);
+});
+test('release date filters are inclusive and work with platform and artist search',()=>{
+  assert.deepEqual(query({from:'2026-12-28',to:'2026-12-31',sort:'earliest'}).map(r=>r.title),['Solar Drift','Blue Hour']);
+  assert.equal(query({from:'2026-12-31',to:'2026-12-31',channel:'Spotify',q:'Mira'})[0].title,'Blue Hour');
+  assert.equal(query({to:'2026-12-27',tab:'Upcoming'}).length,0);
+  assert.equal(query({from:'2027-01-01',windowKey:'week'}).length,0);
+});
+test('open tasks excludes archived work, including unfinished older checklists',()=>{
+  const entries=[{...rows[2],checks:C.checklist('EP')},rows[0],rows[4]];
+  assert.deepEqual(C.visibleRows(entries,{windowKey:'open'},base),[rows[4]]);
+});
+test('the poster prefers the next launch, then a missed date, then a released title',()=>{
+  const late={...rows[4],date:'2026-12-23'};
+  assert.equal(C.spotlight([late,...rows],base)[0].title,'Solar Drift');
+  assert.deepEqual(C.spotlight([...query({tab:'Released'}),late],base),[late]);
+  assert.equal(C.spotlight(query({tab:'Released'}),base)[0].title,'Soft Static');
+  assert.deepEqual(C.spotlight([],base),[]);
+});

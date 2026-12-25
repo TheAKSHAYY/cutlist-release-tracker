@@ -3,8 +3,8 @@ const Story = (() => {
   'use strict';
   const C = Cutlist, V = Views;
   const films = C.examples().filter(r=>[0,1,3].includes(r.art)).sort((a,b)=>a.art-b.art);
-  const chapters = ['home','workflow','faq'];
-  const sections = ['Overview','How it works','FAQ'];
+  const chapters = ['home','workflow','cards','faq'];
+  const sections = ['Overview','How it works','Cards','FAQ'];
   const steps = [
     ['Pick a project', 'Start with a film or a record. Keep the cover, credits and release details together. Try switching covers in the preview.'],
     ['Choose a date', 'Pick a day in the preview. In the studio, you can see every release on a monthly calendar and export the dates.'],
@@ -16,7 +16,7 @@ const Story = (() => {
     ['Where is my work saved?', 'Your catalog lives in this browser on this device. From the AS menu, download a backup to keep a copy. Restore the file in another browser to move your work.'],
     ['Will Cutlist publish my work?', 'You handle distribution. Cutlist helps you prepare, copy a release brief and export dates to your calendar. Set a release to Released when it goes live.']
   ];
-  let scene=0, step=0, preview=1;
+  let scene=0, step=0, preview=1, reel=films;
   const projects=films.map((r,i)=>({...r,date:C.plusDays(C.today(),i+3),checks:C.checklist(r.type,2)}));
   const $ = sel=>document.querySelector(sel);
   const link = (label,cls='story-cta',glyph='arrow') => `<a class="${cls}" href="#releases" data-page="releases">${label} ${icon(glyph,19)}</a>`;
@@ -24,12 +24,41 @@ const Story = (() => {
   const two = n=>String(n).padStart(2,'0');
   const header = () => ({
     nav: chapters.map((id,i)=>jump(id,sections[i])).join(''),
-    utilities: link('Open studio','studio-link','outward')+V.tool('menu','Toggle navigation','menu','aria-controls="pages" aria-expanded="false"')
+    utilities: `<a class="studio-link" href="#calendar" data-page="calendar">${icon('calendar',16)} Calendar</a>`+V.tool('menu','Toggle navigation','menu','aria-controls="pages" aria-expanded="false"')
   });
-  const selector = (index,action) => `<div class="stills" role="group" aria-label="${action==='scene'?'Featured artwork':'Sample releases'}">${films.map((r,i)=>
-    `<button type="button" data-action="${action}" data-index="${i}" aria-label="${action==='scene'?'Show':'Choose'} ${r.title}" aria-pressed="${index===i}">${V.art(r.art,'still')}</button>`
+  const selector = index => `<div class="stills" role="group" aria-label="Sample releases">${films.map((r,i)=>
+    `<button type="button" data-action="preview" data-index="${i}" aria-label="Choose ${r.title}" aria-pressed="${index===i}">${V.art(r.art,'still')}</button>`
   ).join('')}</div>`;
-  const caption = () => `<strong>${films[scene].title}</strong><span>${films[scene].type} <i></i> ${films[scene].artist}</span>`;
+
+  // The poster follows the actual catalog. Only the interactive tour uses sample data.
+  function schedule() {
+    if(!reel.length)return `<div class="blank-reel">${icon('calendar')} Your calendar is clear. ${V.button('plan','Plan a release','add','link')}</div>`;
+    const title=C.isReleased(reel[0])?'Released':reel[0].date<C.today()?'Past due':'Up next';
+    const arrow=(delta,label,glyph)=>reel.length>1?V.tool('scene-step',label,glyph,`data-index="${delta}"`,'tool scene-step'):'';
+    return `<div class="reel-label"><span class="mono">${title}</span>
+        <a href="#releases" data-page="releases">All releases ${icon('arrow',15)}</a></div>
+      ${arrow(-1,'Previous release','prev')}
+      <div class="reel-tracks" style="--length:${reel.length}" role="group" aria-label="${title}">
+        ${reel.map((r,i)=>`<div class="reel-item">
+          <button type="button" data-action="scene" data-index="${i}" aria-pressed="${i===scene}" aria-label="Show ${V.escape(r.title)}, ${C.pretty(r.date)}, ${r.status}">
+            ${V.art(r.art,'still')}
+            <span class="reel-copy"><strong>${V.escape(r.title)}</strong>
+              <span>${C.pretty(r.date,{month:'short',day:'numeric'})} <i class="s${C.stages.indexOf(r.status)}"></i> ${r.status}</span>
+            </span></button>
+          ${V.tool('spotlight','Open '+r.title,'outward',`data-id="${r.id}"`,'tool open-track')}
+        </div>`).join('')}
+      </div>${arrow(1,'Next release','next')}`;
+  }
+  function sync(rows) {
+    const id=reel[scene]?.id;
+    reel=C.spotlight(rows);
+    scene=Math.max(0,reel.findIndex(r=>r.id===id));
+    $('.scene-bar').innerHTML=schedule();
+    $('.scene').innerHTML=V.art(reel[scene]?.art??0,'hero-art');
+    $('#cards').innerHTML=cardSection();
+    Motion.watchSections();
+    watchPosters();
+  }
   const stepList = () => steps.map(([title,subtitle],i)=>`<div class="step">
       <button type="button" data-action="step" data-index="${i}" aria-expanded="${step===i}" aria-controls="step-${i}"><span class="mono">${two(i+1)}</span>${title}${icon('arrow',21)}</button>
       <div class="hint" id="step-${i}" ${step===i?'':'hidden'}><p>${subtitle}</p></div></div>`).join('');
@@ -40,7 +69,7 @@ const Story = (() => {
     const day=d=>C.pretty(d,{weekday:'short'});
     let content;
     if(step===0) {
-      content=`<div class="try-select"><span>Sample releases</span>${selector(preview,'preview')}</div>`;
+      content=`<div class="try-select"><span>Sample releases</span>${selector(preview)}</div>`;
     } else if(step===1) {
       content=`<div class="try-date"><div class="spread"><strong>Release date</strong><span>${C.pretty(r.date)}</span></div><div class="week">
         ${Array.from({length:7},(_,i)=>{
@@ -58,36 +87,67 @@ const Story = (() => {
       </div></div>`;
   }
 
-  function render() {
+  function cardSection() {
+    const selection=reel.length?reel:films;
+    return `<div class="print-stack" data-reveal="prints" aria-hidden="true">
+      ${selection.map((r,i)=>`<div class="print" data-cover="${i}">${V.art(r.art,'jacket')}</div>`).join('')}
+    </div><div class="print-copy" data-reveal="right"><div class="story-kicker mono">Release cards</div>
+      <h2 id="card-heading">Ready to <br>share<em>.</em></h2>
+      <p>Turn your cover, credits and release date into a poster. Save a square, portrait or story PNG. Your notes and tasks stay private.</p>
+      ${reel.length?V.button('home-card','Make a card','photo','story-cta',`data-id="${reel[0].id}"`):V.button('plan','Plan a release','add','story-cta')}
+    </div>`;
+  }
+  let lazyPrint;
+  function watchPosters() {
+    lazyPrint?.disconnect();
+    const stack=$('.print-stack');
+    if(!stack || typeof Poster==='undefined')return;
+    async function paint() {
+      lazyPrint?.disconnect();
+      const rows=reel.length?reel:films;
+      for(const tile of stack.querySelectorAll('[data-cover]')) {
+        if(!stack.isConnected)return;
+        const {title,artist,type,art,date,platforms}=rows[Number(tile.dataset.cover)];
+        const canvas=document.createElement('canvas');
+        try {
+          await Poster.paint(canvas,{title,artist,type,art,date,platforms},'portrait',.45);
+          tile.replaceChildren(canvas);
+        } catch { /* Leave the cover visible if rendering is unavailable. */ }
+      }
+    }
+    if(!('IntersectionObserver' in window)){paint();return;}
+    lazyPrint=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting))paint();
+    },{rootMargin:'480px 0px'});
+    lazyPrint.observe(stack);
+  }
+  function render(rows=films) {
+    reel=C.spotlight(rows);
+    scene=0;
     return `<section class="opening" aria-labelledby="pitch">
-      <div class="scene">${V.art(films[scene].art,'hero-art')}</div>
+      <div class="scene">${V.art(reel[scene]?.art??0,'hero-art')}</div>
       <div class="wrap pitch">
         <div class="story-kicker mono">Film &amp; music release tracker</div>
         <h1 id="pitch"><span><b>Own your</b></span> <span><b>release day<em>.</em></b></span></h1>
-        <p>Plan your premieres, track launch tasks and keep every film and music release on one calendar.</p>
-        <div class="story-actions">${link('Start planning')}${jump('workflow','<span>'+icon('play',15)+'</span> How it works','tour-link')}</div>
+        <p>See what’s coming out, what’s live and what still needs work across your films and music.</p>
+        <div class="story-actions">${link('Open tracker')}${jump('workflow','<span>'+icon('play',15)+'</span> How it works','tour-link')}</div>
       </div>
-      <div class="wrap scene-bar">
-        ${jump('workflow',icon('slideDown',17)+' Scroll to explore','scroll-link mono')}
-        <div class="scene-switch">
-          <div class="now-showing" aria-live="polite" aria-atomic="true">${caption()}</div>
-          ${selector(scene,'scene')}
-        </div>
-      </div>
+      <div class="wrap scene-bar" aria-label="Release schedule" role="region">${schedule()}</div>
     </section>
     <section class="wrap workflow" id="workflow" aria-labelledby="walk-heading">
-      <div class="step-copy" data-reveal>
+      <div class="step-copy" data-reveal="left">
         <div class="story-kicker mono">How it works</div>
         <h2 id="walk-heading">From draft <br>to debut<em>.</em></h2>
         <div class="steps">${stepList()}</div>
       </div>
-      <div class="try-box" data-reveal><div class="try-inner" data-stage="${step}">${previewPanel()}</div></div>
+      <div class="try-box" data-reveal="right"><div class="try-inner" data-stage="${step}">${previewPanel()}</div></div>
     </section>
+    <section class="wrap card-tour" id="cards" aria-labelledby="card-heading">${cardSection()}</section>
     <section class="wrap questions" id="faq" aria-labelledby="faq-heading">
-      <div data-reveal><div class="story-kicker mono">FAQ</div><h2 id="faq-heading">Questions<em>?</em></h2></div>
-      <div data-reveal>${questions.map(([q,a])=>`<details><summary>${q}${icon('add',20)}</summary><p>${a}</p></details>`).join('')}</div>
+      <div data-reveal="left"><div class="story-kicker mono">FAQ</div><h2 id="faq-heading">Questions<em>?</em></h2></div>
+      <div data-reveal="right">${questions.map(([q,a])=>`<details><summary>${q}${icon('add',20)}</summary><p>${a}</p></details>`).join('')}</div>
     </section>
-    <section class="wrap finale" data-reveal>
+    <section class="wrap finale" data-reveal="left">
       ${V.art(1,'hero-art')}
       <h2>Set your date<em>.</em></h2>
       <button type="button" data-action="plan" class="story-cta">Plan a release ${icon('arrow',19)}</button>
@@ -113,17 +173,23 @@ const Story = (() => {
     }
   }
   function showScene(index) {
-    if (index===scene) return;
-    scene=(index+films.length)%films.length;
-    Motion.replaceArt($('.scene'),V.art(films[scene].art,'hero-art'));
-    $('.now-showing').innerHTML=caption();
-    Motion.enter($('.now-showing'));
+    if(!reel.length) return;
+    const next=(index+reel.length)%reel.length;
+    if(next===scene)return;
+    scene=next;
+    Motion.replaceArt($('.scene'),V.art(reel[scene].art,'hero-art'));
     document.querySelectorAll('[data-action="scene"]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===scene)));
+    Motion.enter($('.reel-item [aria-pressed=true] .reel-copy'));
   }
   function handle(action,el) {
     const i=Number(el.dataset.index);
     if(action==='menu') { menu(el.getAttribute('aria-expanded')==='false'); return; }
-    if(action==='scene') { showScene(i); return; }
+    if(action==='scene-step') { showScene(scene+i); return; }
+    if(action==='scene') {
+      if(scene===i) el.nextElementSibling.click();
+      else showScene(i);
+      return;
+    }
     if(!['step','preview','pick-day'].includes(action)) return;
     const fromList=el.closest('.steps');
     if(action==='step') {
@@ -155,5 +221,5 @@ const Story = (() => {
     $('.try-controls .mono').textContent=C.pending(r)?'Preview   03 / 03':'Ready for release';
     Motion.checklist($('.try-meter'),before,r);
   }
-  return {header,render,foot,chapters,goTo,handle,check,menu,swipe:delta=>showScene(scene+delta)};
+  return {header,render,sync,watchPosters,foot,chapters,goTo,handle,check,menu,swipe:delta=>showScene(scene+delta)};
 })();
